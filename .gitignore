@@ -1,0 +1,53 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Virtual environments and package/build output
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Project datasets, recordings, evaluations, and generated models
+/Data/
+/TestData/
+/NewTestData/
+/captures/
+/eval/
+/models/
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.onnx
+
+# Temporary downloads and runtime output
+/temp_*/
+/temp-*/
+/temp*.zip
+*.log
+
+# Notebook, editor, and operating-system files
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

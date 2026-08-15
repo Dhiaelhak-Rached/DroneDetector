@@ -1,0 +1,665 @@
+<title>Drone Detector — Implementation Plan</title>
+
+<style>
+  :root {
+    --paper:      #EDF1F2;
+    --surface:    #FBFCFC;
+    --surface-2:  #E3EAEC;
+    --ink:        #0F1E26;
+    --ink-2:      #46626D;
+    --ink-3:      #6E858E;
+    --rule:       #C9D6DA;
+    --rule-soft:  #DCE5E8;
+    --accent:     #0B6E77;
+    --accent-ink: #085158;
+    --amber:      #9A5514;
+    --amber-soft: #F0E3D5;
+    --good:       #2F6B4F;
+
+    --serif: ui-serif, Charter, "Bitstream Charter", "Iowan Old Style", "Source Serif Pro", Georgia, serif;
+    --sans: "Segoe UI Variable Text", -apple-system, "Segoe UI", system-ui, Roboto, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+
+    --measure: 68ch;
+    --pad: clamp(1.25rem, 4vw, 3.5rem);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:      #0B1418;
+      --surface:    #111E23;
+      --surface-2:  #17272D;
+      --ink:        #E2ECEE;
+      --ink-2:      #9BB2BA;
+      --ink-3:      #718D97;
+      --rule:       #24393F;
+      --rule-soft:  #1B2C32;
+      --accent:     #56B6BE;
+      --accent-ink: #7FCED4;
+      --amber:      #D0955A;
+      --amber-soft: #2A2119;
+      --good:       #6FB693;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper:      #0B1418;
+    --surface:    #111E23;
+    --surface-2:  #17272D;
+    --ink:        #E2ECEE;
+    --ink-2:      #9BB2BA;
+    --ink-3:      #718D97;
+    --rule:       #24393F;
+    --rule-soft:  #1B2C32;
+    --accent:     #56B6BE;
+    --accent-ink: #7FCED4;
+    --amber:      #D0955A;
+    --amber-soft: #2A2119;
+    --good:       #6FB693;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: var(--pad);
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+  }
+
+  /* ---------- masthead ---------- */
+
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    padding-bottom: 2rem;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .kicker {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(2.1rem, 5.5vw, 3.3rem);
+    line-height: 1.08;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  .standfirst {
+    font-family: var(--serif);
+    font-size: clamp(1.05rem, 2.2vw, 1.28rem);
+    line-height: 1.5;
+    color: var(--ink-2);
+    max-width: var(--measure);
+    margin: 0;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--ink-3);
+    letter-spacing: 0.02em;
+  }
+  .meta b { color: var(--ink-2); font-weight: 600; }
+
+  /* ---------- thesis ---------- */
+
+  .thesis {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    padding: 1.6rem 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+  .thesis p { margin: 0; max-width: var(--measure); }
+  .thesis p:first-of-type { font-size: 1.06rem; }
+  .thesis strong { color: var(--accent-ink); }
+
+  /* ---------- sections ---------- */
+
+  section { display: flex; flex-direction: column; gap: 1.25rem; }
+
+  h2 {
+    font-family: var(--serif);
+    font-size: 1.65rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  h3 {
+    font-family: var(--serif);
+    font-size: 1.12rem;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .sec-label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  p { margin: 0; max-width: var(--measure); }
+  .stack { display: flex; flex-direction: column; gap: 0.85rem; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.87em;
+    background: var(--surface-2);
+    padding: 0.1em 0.36em;
+    border-radius: 2px;
+  }
+
+  a { color: var(--accent-ink); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* ---------- tables ---------- */
+
+  .scroll { overflow-x: auto; border: 1px solid var(--rule); background: var(--surface); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; min-width: 480px; }
+
+  th {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    text-align: left;
+    font-weight: 500;
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--rule);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.68rem 1rem;
+    border-bottom: 1px solid var(--rule-soft);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  .num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .win { color: var(--good); font-weight: 600; }
+  .bad { color: var(--amber); }
+
+  /* ---------- schedule ---------- */
+
+  .sched { overflow-x: auto; }
+  .sched-grid {
+    display: grid;
+    grid-template-columns: 8.5rem repeat(6, minmax(4.6rem, 1fr));
+    gap: 3px;
+    min-width: 560px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+  }
+  .sched-grid > div { padding: 0.5rem 0.6rem; }
+  .sched-hd { color: var(--ink-3); letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.64rem; }
+  .sched-row { color: var(--ink-2); background: var(--surface); border-left: 2px solid var(--rule); }
+  .bar { background: var(--accent); color: var(--paper); font-weight: 600; letter-spacing: 0.04em; }
+  .bar-alt { background: var(--amber); color: var(--paper); font-weight: 600; letter-spacing: 0.04em; }
+  .bar-idle { background: var(--surface-2); }
+
+  /* ---------- phases ---------- */
+
+  .phases { display: flex; flex-direction: column; gap: 1.5rem; }
+
+  .phase {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    padding: 1.5rem 1.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .phase-hd { display: flex; flex-direction: column; gap: 0.4rem; }
+
+  .phase-tag {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.1rem;
+    align-items: baseline;
+    font-family: var(--mono);
+    font-size: 0.71rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .phase-id { color: var(--accent); font-weight: 700; }
+  .phase-cost { color: var(--ink-3); }
+  .pill {
+    font-size: 0.62rem;
+    letter-spacing: 0.09em;
+    padding: 0.16rem 0.5rem;
+    border: 1px solid var(--rule);
+    color: var(--ink-2);
+    border-radius: 2px;
+  }
+  .pill-block { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+
+  ol.steps, ul.plain { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  ol.steps li, ul.plain li { max-width: var(--measure); padding-left: 0.2rem; }
+  ol.steps::marker, li::marker { color: var(--ink-3); }
+  ol.steps li::marker { font-family: var(--mono); font-size: 0.82rem; }
+
+  .accept {
+    border-top: 1px solid var(--rule);
+    padding-top: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .accept-lbl {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .accept p { font-size: 0.93rem; color: var(--ink-2); }
+
+  .note {
+    border-left: 2px solid var(--amber);
+    background: var(--amber-soft);
+    padding: 0.8rem 1rem;
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+  .note b { color: var(--ink); }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding-top: 1.5rem;
+    font-size: 0.84rem;
+    color: var(--ink-3);
+    max-width: var(--measure);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="kicker">Acoustic Drone Detection · SAMID / AST</div>
+    <h1>Implementation Plan</h1>
+    <p class="standfirst">Six phases to take the detector from an unmeasurable prototype to a system with a known false-alarm rate and a 14&times; faster inference path.</p>
+    <div class="meta">
+      <span><b>Baseline</b> models/samid-finetuned</span>
+      <span><b>Hardware</b> RTX 3060 Laptop · sm_86</span>
+      <span><b>Stack</b> torch 2.11 · transformers 5.14</span>
+      <span><b>Dated</b> 11 Aug 2026</span>
+    </div>
+  </header>
+
+  <div class="thesis">
+    <p><strong>The core problem is not the model. It is that no change to the model can currently be evaluated.</strong></p>
+    <p>Validation reports 100% balanced accuracy, but the negative class is a single 10.6-minute recording whose training and validation halves come from that same file, and the four drone files are likely one session. That number cannot move, and it cannot fall — it carries no information about field behaviour. Every optimisation below is unverifiable until this is fixed.</p>
+    <p>So the sequence is: <strong>instrument first, then optimise, then retrain.</strong> Speed is the easy half — a measured 14&times; is sitting on the table and takes an afternoon. Accuracy is a data problem with a multi-week lead time, so data collection starts on day one and runs in parallel with everything else.</p>
+  </div>
+
+  <!-- ============ CURRENT STATE ============ -->
+  <section>
+    <div class="sec-label">Assessment · measured, not estimated</div>
+    <h2>Where the project actually stands</h2>
+    <p>Every row below was verified against the installed environment and the checked-in model rather than inferred from the report.</p>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Finding</th><th>Evidence</th><th>Impact</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>90.4% of every forward pass is padding</td>
+            <td><code>max_length=1024</code> (10.24 s) fed 1 s of audio → 98 real frames of 1024</td>
+            <td class="bad">Severe — speed</td>
+          </tr>
+          <tr>
+            <td>Padding is a constant <code>+0.467</code>, not zero</td>
+            <td><code>do_normalize</code> maps 0 → <code>(0−(−4.2677))/(4.5690×2)</code></td>
+            <td class="bad">Wasted attention</td>
+          </tr>
+          <tr>
+            <td>TF32 matmul disabled</td>
+            <td><code>allow_tf32=False</code> by default; GPU is sm_86 and has TF32 cores</td>
+            <td class="bad">2&times; left unclaimed</td>
+          </tr>
+          <tr>
+            <td>Silence gate runs <em>after</em> the forward pass</td>
+            <td><code>pretrained_samid_detector.py:101–105</code></td>
+            <td class="bad">Full cost on silence</td>
+          </tr>
+          <tr>
+            <td>Mel frames computed twice per window</td>
+            <td>1 s window at 0.5 s hop; <code>_extract_fbank_features</code> called per waveform</td>
+            <td class="bad">~2&times; CPU waste</td>
+          </tr>
+          <tr>
+            <td>One negative recording at training time</td>
+            <td><code>training_report.json</code> shows the single-file <code>"time holdout"</code> branch</td>
+            <td class="bad">Critical — accuracy</td>
+          </tr>
+          <tr>
+            <td>Head is regularised toward a 26%-recall teacher</td>
+            <td><code>DISTILL_WEIGHT=0.25</code>, <code>ANCHOR_WEIGHT=0.10</code>; baseline drone recall 0.26</td>
+            <td class="bad">Suppresses recall</td>
+          </tr>
+          <tr>
+            <td>Metric is window-level balanced accuracy</td>
+            <td>176 validation windows drawn from 3 files</td>
+            <td class="bad">Wrong metric</td>
+          </tr>
+          <tr>
+            <td>Length truncation is safe without retraining</td>
+            <td>Tested on 48 real clips: 100% agreement at threshold</td>
+            <td class="win">Opportunity</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <b>Repository drift — confirmed in Phase 0.</b> <code>MODEL_REPORT.md</code> describes 4 drone files and 1 no-drone file; the working tree holds <b>6 and 2</b>. Three files were added after training. Re-running <code>finetune_samid.py</code> today would not reproduce the current model — with two files in <code>Data/NoDrone/</code> the trainer takes its whole-file-holdout branch instead of the single-file time-split branch that actually produced it. <code>eval/manifest.csv</code> and <code>models/baseline-v1</code> now pin both.
+    </div>
+  </section>
+
+  <!-- ============ SEQUENCE ============ -->
+  <section>
+    <div class="sec-label">Sequencing · the data track is the long pole</div>
+    <h2>Two tracks, not one queue</h2>
+    <p>Phase 2 is listed second but <em>starts first</em>. It is mostly waiting — for a weather window, a second airframe, a quiet Sunday at the site — and it gates Phase 3. The code work fills that time.</p>
+
+    <div class="sched">
+      <div class="sched-grid">
+        <div class="sched-hd">Track</div>
+        <div class="sched-hd">Day 1</div>
+        <div class="sched-hd">Day 2</div>
+        <div class="sched-hd">Week 1</div>
+        <div class="sched-hd">Week 2–3</div>
+        <div class="sched-hd">Week 3</div>
+        <div class="sched-hd">Week 4</div>
+
+        <div class="sched-row">Code</div>
+        <div class="bar">P0</div>
+        <div class="bar">P1</div>
+        <div class="bar-idle"></div>
+        <div class="bar-idle"></div>
+        <div class="bar">P3</div>
+        <div class="bar">P4 · P5</div>
+
+        <div class="sched-row">Data</div>
+        <div class="bar-alt">P2 →</div>
+        <div class="bar-alt">→</div>
+        <div class="bar-alt">→</div>
+        <div class="bar-alt">→ gate</div>
+        <div class="bar-idle"></div>
+        <div class="bar-idle"></div>
+      </div>
+    </div>
+    <p style="font-size:0.86rem;color:var(--ink-3);">Code-track durations are keyboard time. The data track is wall-clock and is the only genuine schedule risk.</p>
+  </section>
+
+  <!-- ============ PHASES ============ -->
+  <section>
+    <div class="sec-label">Phases</div>
+    <h2>The work</h2>
+
+    <div class="phases">
+
+      <!-- P0 -->
+      <article class="phase">
+        <div class="phase-hd">
+          <div class="phase-tag">
+            <span class="phase-id">P0 · Instrument</span>
+            <span class="phase-cost">~2 h</span>
+            <span class="pill pill-block">Blocks everything</span>
+          </div>
+          <h3>Make every later claim measurable</h3>
+        </div>
+        <p>Nothing else is allowed to start on the code track until a change can be scored. This phase adds no capability and will make the numbers look worse — that is the point of it.</p>
+        <ol class="steps">
+          <li>Write <code>eval/manifest.csv</code> with columns <code>path, label, session_id, source, sha256</code>. Assign a <code>session_id</code> to every existing file; the four drone clips are provisionally one session until proven otherwise.</li>
+          <li>Freeze the current checkpoint as <code>baseline-v1</code> with its <code>training_report.json</code> beside it. Never overwrite it.</li>
+          <li>Build <code>src/evaluate.py</code>: consumes the manifest, emits <strong>false alarms per hour</strong>, <strong>detection rate at a fixed FA/h</strong>, <strong>time-to-detect</strong>, ROC AUC, and a per-session breakdown. Pooled numbers are banned — a detector that works on one session and fails on another must not average into "fine".</li>
+          <li>Record baseline numbers into <code>EVAL_BASELINE.md</code>.</li>
+        </ol>
+        <div class="note">
+          Balanced accuracy over windows is the wrong metric for a detector. The number that decides whether anyone tolerates the system is <b>false alarms per hour</b>; the number that decides whether it is useful is <b>detection rate at an operating point someone will actually run</b>. <code>sklearn</code> is not installed and is not needed — ROC AUC over sorted scores is about six lines of numpy.
+        </div>
+        <div class="accept">
+          <div class="accept-lbl">Done when</div>
+          <p><code>evaluate.py</code> scores <code>baseline-v1</code> against the manifest and prints a per-session table; results committed.</p>
+        </div>
+      </article>
+
+      <!-- P1 -->
+      <article class="phase">
+        <div class="phase-hd">
+          <div class="phase-tag">
+            <span class="phase-id">P1 · Accelerate</span>
+            <span class="phase-cost">~4 h</span>
+            <span class="pill">Independent</span>
+          </div>
+          <h3>Claim the 14&times;, in rising order of risk</h3>
+        </div>
+        <p>Each step is gated on Phase 0 metrics holding steady. Stop at any step whose accuracy cost is real rather than pushing through to the headline number.</p>
+        <ol class="steps">
+          <li><strong>TF32 on.</strong> One line: <code>torch.backends.cuda.matmul.allow_tf32 = True</code> at the top of <code>pretrained_samid_detector.py</code>, inherited by the CLI. Keeps fp32's full 8-bit exponent, so range is unchanged; ~1e-3 relative error on a value thresholded at 0.5. <span class="win">1024 → 537 ms</span></li>
+          <li><strong>Truncate the spectrogram.</strong> Rebuild as <code>models/samid-ast-128/</code> with <code>max_length=128</code> and position embeddings sliced <em>freq-major</em> — the sequence index is <code>f*101 + t</code>, so keep <code>[0,1] + [2 + f*101 + t]</code> for <code>t &lt; 12</code>. A contiguous head-slice is wrong and will silently degrade. Verified: 100% threshold agreement on 48 real clips, no retraining. <span class="win">→ 146 tokens</span></li>
+          <li><strong>fp16.</strong> Load with <code>dtype=torch.float16</code>. Higher risk than TF32 — it shrinks the exponent too. Re-score the eval set and adopt only if metrics hold. <span class="win">→ 74 ms</span></li>
+          <li><strong>Gate silence before the forward pass,</strong> not after it. In quiet monitoring this skips most windows entirely.</li>
+          <li><strong>Compute the fbank once per file</strong> and slice frames per window. <code>ta_kaldi.fbank</code> is what the extractor already uses internally; at a 0.5 s hop every frame is currently computed twice.</li>
+          <li><strong>Batch 8 → 32</strong> for file mode. Keep batch 1 on the mic path — that loop is latency-bound, not throughput-bound.</li>
+        </ol>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Configuration</th><th class="num">Per window</th><th class="num">Step</th><th class="num">Cumulative</th></tr></thead>
+            <tbody>
+              <tr><td>Before — no TF32, fp32, 1024 frames, batch 8</td><td class="num">138.72 ms</td><td class="num">—</td><td class="num">1.0&times;</td></tr>
+              <tr><td>+ TF32</td><td class="num">72.72 ms</td><td class="num">1.9&times;</td><td class="num">1.9&times;</td></tr>
+              <tr><td>+ batch 32</td><td class="num">78.36 ms</td><td class="num bad">0.9&times;</td><td class="num">1.8&times;</td></tr>
+              <tr><td>+ 128 frames</td><td class="num">6.94 ms</td><td class="num">11.3&times;</td><td class="num">20.0&times;</td></tr>
+              <tr><td>+ fp16</td><td class="num win">4.40 ms</td><td class="num">1.6&times;</td><td class="num win">31.5&times;</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:0.86rem;color:var(--ink-3);">Measured over 281 real windows. Full-manifest evaluation fell from 149.3 s to 11.8 s — <b>86&times; realtime</b>. Batch 32 is a slight loss at 1024 frames and a win only once the sequence is trimmed; the two are coupled.</p>
+        <div class="note">
+          <b>Result: 31.5&times;, metrics identical.</b> ROC AUC held at 0.9889 across fp32/1024, fp32/128 and fp16/128 — identical, not merely close. Score drift comes almost entirely from truncation (max 0.26) rather than fp16 (max 0.0011), with zero threshold flips. That zero is partly luck: this test set is saturated, so a 0.26 shift rarely crosses 0.5. Re-check once Phase 2 data exists. <b>Step 5 was skipped</b> — verified correct to 9.5e-07 but worth only ~17% on a path already at 86&times; realtime, in exchange for hand-reimplementing the extractor's normalization.
+        </div>
+        <div class="accept">
+          <div class="accept-lbl">Done — 12 Aug 2026</div>
+          <p>31.5&times; against a ≥10&times; target; Phase 0 metrics unchanged exactly; both entry points re-verified. Recorded in <code>EVAL_BASELINE.md</code>.</p>
+        </div>
+      </article>
+
+      <!-- P2 -->
+      <article class="phase">
+        <div class="phase-hd">
+          <div class="phase-tag">
+            <span class="phase-id">P2 · Collect</span>
+            <span class="phase-cost">1–3 weeks wall-clock</span>
+            <span class="pill pill-block">Start day one · gates P3</span>
+          </div>
+          <h3>The only phase that moves real-world accuracy</h3>
+        </div>
+        <p>No architectural change compensates for one negative recording. This is 90% of the achievable gain and most of it is not keyboard time.</p>
+        <ul class="plain">
+          <li><strong>Drone: ≥3 independent sessions.</strong> Different day, different location, ideally a different airframe. Vary distance across 5–100 m. Current holding: one, probably.</li>
+          <li><strong>Negatives: ≥3 hours,</strong> at least half recorded at the actual deployment site. Current holding: 10.7 minutes. Three hours is not a round number — it is the minimum that can demonstrate ≤1 false alarm/hour by the rule of three. Phase 0 measured the current bound at 16.8/h.</li>
+          <li><strong>Hard negatives, specifically.</strong> Lawnmower, leaf blower, chainsaw, helicopter, light aircraft, motorcycle, HVAC, wind across the mic, rain, insects, birds, power tools, RC vehicles. These are what will actually trigger false alarms. Sine waves and chirps will not — the current synthetic probe set can pass perfectly while the model fires on a leaf blower.</li>
+          <li><strong>Public supplements:</strong> ESC-50, UrbanSound8K, FSD50K for breadth. Verify licensing before use — several common sets are non-commercial, which is a blocker if this ever ships commercially.</li>
+          <li><strong>Every file gets a <code>session_id</code>.</strong> Splits group by session, never by file and never by time offset within a file.</li>
+        </ul>
+        <div class="accept">
+          <div class="accept-lbl">Done when</div>
+          <p>Manifest holds ≥3 drone sessions and ≥3 h of negatives, and one full session is quarantined — never used for training, tuning, or threshold selection.</p>
+        </div>
+      </article>
+
+      <!-- P3 -->
+      <article class="phase">
+        <div class="phase-hd">
+          <div class="phase-tag">
+            <span class="phase-id">P3 · Retrain</span>
+            <span class="phase-cost">~1 day</span>
+            <span class="pill pill-block">Blocked on P2</span>
+          </div>
+          <h3>Train against the real failure mode</h3>
+        </div>
+        <ol class="steps">
+          <li><strong>Group-aware splitting by <code>session_id</code></strong>, replacing the duration-matching heuristic in <code>choose_group_holdout</code>.</li>
+          <li><strong>Pitch / RPM shift ±15%.</strong> The highest-value augmentation currently missing. With six minutes of drone audio from probably one airframe, the head can lock onto a single blade-pass frequency; shifting pitch forces harmonic <em>structure</em> to carry the decision instead of absolute frequency. <code>resample_poly</code> does it — no new dependency.</li>
+          <li><strong>Distance simulation:</strong> lowpass plus spectral tilt, with the SNR sweep extended down to 0 dB. The current floor of 3 dB never shows the model a genuinely distant drone.</li>
+          <li><strong>Drop distillation and anchoring.</strong> Both pull the head toward the original classifier, which has 26% drone recall. They were a rational brace when synthetic probes were the only safety net; real hard negatives replace that function and do it better.</li>
+          <li><strong>Train at the inference hop</strong> (0.5 s rather than 1.0 s) — roughly doubles the window count at no cost.</li>
+          <li><strong>Keep the backbone frozen.</strong> Revisit only once the eval set is real.</li>
+        </ol>
+        <div class="accept">
+          <div class="accept-lbl">Done when</div>
+          <p>The new head beats <code>baseline-v1</code> on FA/h <em>and</em> detection rate, measured on the quarantined session.</p>
+        </div>
+      </article>
+
+      <!-- P4 -->
+      <article class="phase">
+        <div class="phase-hd">
+          <div class="phase-tag">
+            <span class="phase-id">P4 · Calibrate</span>
+            <span class="phase-cost">~4 h</span>
+          </div>
+          <h3>Choose the operating point instead of assuming it</h3>
+        </div>
+        <ul class="plain">
+          <li><strong>Set the threshold from the ROC</strong> at a target false-alarm rate — for example ≤1/hour on held-out negative audio. <code>0.5</code> is a default, not a decision.</li>
+          <li><strong>Out-of-distribution rejection</strong> via kNN cosine distance against cached training embeddings. This catches the actual failure mode: high confidence on a sound the model has never heard. Use kNN rather than Mahalanobis — a 768&times;768 covariance estimated from ~1,000 windows is degenerate; if you want Mahalanobis, reduce to 32–64 dims with PCA first.</li>
+          <li><strong>Make the silence gate adaptive.</strong> <code>SILENCE_DBFS = -55</code> is an absolute level that depends entirely on microphone gain — on a quiet preamp it mutes everything, on a hot one it gates nothing. Calibrate from measured ambient at startup.</li>
+        </ul>
+        <div class="accept">
+          <div class="accept-lbl">Done when</div>
+          <p>The threshold is documented alongside the FA/h it was selected for, and the OOD gate rejects a held-out set of unseen sound classes.</p>
+        </div>
+      </article>
+
+      <!-- P5 -->
+      <article class="phase">
+        <div class="phase-hd">
+          <div class="phase-tag">
+            <span class="phase-id">P5 · Harden</span>
+            <span class="phase-cost">~1 day</span>
+          </div>
+          <h3>Turn a script into something that runs unattended</h3>
+        </div>
+        <ul class="plain">
+          <li><strong>Measure the latency budget</strong> end to end on the mic path — capture to alert — rather than estimating it. The report's "approximately two seconds" is arithmetic, not observation.</li>
+          <li><strong>24-hour soak</strong> on the deployment microphone. Watch queue drops (<code>dropped_blocks</code> is already counted but only surfaces at exit), memory growth, and stream recovery after a device change.</li>
+          <li><strong>Regression clips:</strong> ~20 fixed files with expected outputs, run before every model swap. Cheap insurance against a refactor silently changing behaviour.</li>
+          <li><strong>Model card:</strong> training sessions, known failure modes, the chosen operating point and its measured FA/h.</li>
+        </ul>
+        <div class="accept">
+          <div class="accept-lbl">Done when</div>
+          <p>A 24 h run completes with no crash, drop counts logged throughout, and the regression set green.</p>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- ============ NOT DOING ============ -->
+  <section>
+    <div class="sec-label">Scope · deliberately excluded</div>
+    <h2>What this plan does not do</h2>
+    <p>Each of these is a defensible idea being held back for a reason, not an oversight.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Excluded</th><th>Reason</th><th>Revisit when</th></tr></thead>
+        <tbody>
+          <tr><td>Unfreeze the AST backbone</td><td>1,107 windows from five files — it overfits within one epoch</td><td>After P2</td></tr>
+          <tr><td>Larger (MLP) classification head</td><td>Same data ceiling; 3,074 params is a tight bottleneck but not the binding one</td><td>After P2, first capacity step to try</td></tr>
+          <tr><td><code>torch.compile</code></td><td>Marginal on Windows, long build times, and P1 already delivers 14&times;</td><td>If P1 proves insufficient</td></tr>
+          <tr><td>Custom small mel-CNN</td><td>Correct long-term call — 86M params is heavy overkill for a tonal-harmonic task and a CNN would run on a Pi — but on today's data it would only overfit faster</td><td>Edge deployment, post-P3</td></tr>
+          <tr><td>Multi-class (drone type, payload)</td><td>No data supports it</td><td>Not scheduled</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ RISKS ============ -->
+  <section>
+    <div class="sec-label">Risk register</div>
+    <h2>What could derail this</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Risk</th><th>Severity</th><th>Mitigation</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>No second drone session obtainable</td>
+            <td class="bad">Critical</td>
+            <td>Even one session at a different distance and location with the same airframe is worth a great deal. Failing that, state plainly in the model card that field accuracy is unmeasured — do not report a validation number as if it were one.</td>
+          </tr>
+          <tr>
+            <td>fp16 shifts scores materially</td>
+            <td>Low</td>
+            <td>Fall back to TF32 + truncation, which still gives roughly 7&times; with no exponent-range change.</td>
+          </tr>
+          <tr>
+            <td>Public negative sets are non-commercial</td>
+            <td>Medium</td>
+            <td>Check licences during P2, before they are baked into a trained model. Site recordings carry no such constraint.</td>
+          </tr>
+          <tr>
+            <td>Position-embedding slice done contiguously</td>
+            <td>Medium</td>
+            <td>The layout is freq-major (<code>f*101 + t</code>). Assert the slice against a full-length forward pass on real audio before trusting it.</td>
+          </tr>
+          <tr>
+            <td>New data makes metrics look far worse</td>
+            <td>Low</td>
+            <td>Expected and correct. The 100% was never real; a lower honest number is progress, and the plan should be judged against P0's baseline, not against the old report.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Performance figures measured on this machine — RTX 3060 Laptop (sm_86), torch 2.11.0+cu128, transformers 5.14.1 — using batches of eight one-second clips through the checked-in <code>models/samid-finetuned</code>, timed end to end including CPU feature extraction. Truncation agreement measured across 24 drone and 24 no-drone clips drawn from the existing recordings.
+  </footer>
+
+</div>
